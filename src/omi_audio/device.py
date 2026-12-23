@@ -20,7 +20,8 @@ directly rather than assumed.
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator
+import weakref
+from collections.abc import Callable, Generator
 from typing import Any
 
 import numpy as np
@@ -107,6 +108,16 @@ class NullDevice(AudioDevice):
     silent = True
 
 
+def _closed_by_exit(owner: object, device: Any) -> Callable[[], Any]:
+    """Close ``device`` once: on a call of the result, as ``owner`` goes, or at the program's end.
+
+    The end of the program is its ``atexit`` handlers. A device's thread calls into Python, so one
+    still open when the interpreter shuts down cannot be stopped: stopping it waits for a callback
+    that never returns.
+    """
+    return weakref.finalize(owner, device.close)
+
+
 class MiniaudioDevice(AudioDevice):
     """Playback through ``miniaudio``'s ``PlaybackDevice``.
 
@@ -139,6 +150,7 @@ class MiniaudioDevice(AudioDevice):
             self.device.close()
             raise DeviceError('no audio hardware is available')
         self.backend_name = str(self.device.backend)
+        self._release = _closed_by_exit(self, self.device)
 
     def start(self, source: BlockSource) -> None:
         """Prime ``source`` and hand it to the device.
@@ -158,10 +170,9 @@ class MiniaudioDevice(AudioDevice):
 
     def close(self) -> None:
         super().close()
-        device = getattr(self, 'device', None)
-        if device is not None:
+        if getattr(self, 'device', None) is not None:
             self.device = None
-            device.close()
+            self._release()
 
 
 def open_device(sample_rate: int = DEFAULT_SAMPLE_RATE, channels: int = 2,
@@ -266,6 +277,7 @@ class MiniaudioCapture(CaptureDevice):
             self.device.close()
             raise DeviceError('no audio input hardware is available')
         self.backend_name = str(self.device.backend)
+        self._release = _closed_by_exit(self, self.device)
 
     def _sink(self) -> CaptureSink:
         """The generator the device thread sends each captured chunk to."""
@@ -280,10 +292,9 @@ class MiniaudioCapture(CaptureDevice):
         self.device.start(sink)
 
     def close(self) -> None:
-        device = getattr(self, 'device', None)
-        if device is not None:
+        if getattr(self, 'device', None) is not None:
             self.device = None
-            device.close()
+            self._release()
 
 
 def _find_capture(backend: Any, name: str) -> Any:

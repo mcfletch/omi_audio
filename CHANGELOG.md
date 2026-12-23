@@ -7,6 +7,12 @@ follows [semantic versioning](https://semver.org/) — with the usual caveat tha
 
 ## [0.4.0a1] — unreleased
 
+### Fixed
+
+- A program that ends with a playback or capture device still open exits. The
+  devices are closed from `atexit`; one closed during interpreter shutdown
+  waited for ever for its audio thread.
+
 ### Added
 
 - `omi_audio.graph`, an audio processing graph on the Web Audio API's model,

@@ -9,6 +9,8 @@ The last class in the file is different in kind: it drives the **real**
 cannot notice that what the mixer yields is a shape the C layer will not take.
 """
 
+import subprocess
+import sys
 import time
 from typing import ClassVar
 
@@ -331,3 +333,33 @@ class TestTheRealBackendAcceptsWhatTheMixerYields:
                 'the device never pulled a block from the mixer')
         finally:
             device.close()
+
+
+#: A program that leaves what it opened running and simply ends. ``module-level``
+#: names are what the interpreter drops last, while it is shutting down.
+_LEFT_OPEN = '''
+import sys, time
+from omi_audio import _backend
+from omi_audio.device import MiniaudioCapture, MiniaudioDevice, open_capture, open_device
+from omi_audio.mixer import Mixer
+
+player = open_device()
+player.start(Mixer(sample_rate=player.sample_rate).blocks())
+microphone = open_capture()
+microphone.start()
+time.sleep(0.3)
+print('ran', flush=True)
+'''
+
+
+@needs_miniaudio
+def test_a_program_that_leaves_its_devices_running_still_exits():
+    """The audio thread calls into Python, so a device is stopped while it still can be.
+
+    Stopping one during interpreter shutdown waits for a callback that never returns.
+    """
+    ended = subprocess.run([sys.executable, '-c', _LEFT_OPEN], capture_output=True, text=True,
+                           timeout=30)
+
+    assert ended.returncode == 0, ended.stderr
+    assert 'ran' in ended.stdout
