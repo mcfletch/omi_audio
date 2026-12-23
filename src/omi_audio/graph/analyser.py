@@ -21,7 +21,7 @@ once a frame.  A bin with no energy reads :data:`SILENT_DB`.
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -155,9 +155,9 @@ class Analyser(Node):
         low, high = sorted((self.min_decibels, self.max_decibels))
         span = (high - low) or 1.0
         scaled = np.floor(255.0 / span * (self.frequency_data() - low))
-        return np.clip(scaled, 0, 255).astype(np.uint8)
+        return cast('NDArray[np.uint8]', np.clip(scaled, 0, 255).astype(np.uint8))
 
     def byte_time_domain_data(self) -> NDArray[np.uint8]:
         """:meth:`time_domain_data` from -1 .. 1 as 0 .. 255."""
         scaled = np.floor(128.0 * (1.0 + self.time_domain_data().astype('d')))
-        return np.clip(scaled, 0, 255).astype(np.uint8)
+        return cast('NDArray[np.uint8]', np.clip(scaled, 0, 255).astype(np.uint8))

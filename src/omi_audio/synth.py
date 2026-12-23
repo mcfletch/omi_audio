@@ -543,4 +543,4 @@ def _envelope(times: np.ndarray, decay: float, attack: float) -> np.ndarray:
     shape = np.exp(-max(0.0, float(decay)) * times)
     if attack > 0.0:
         shape = shape * (1.0 - np.exp(-times / float(attack)))
-    return shape
+    return cast('np.ndarray', shape)
